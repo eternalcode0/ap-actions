@@ -63,7 +63,7 @@ runs:
       with:
         repository: Eijebong/Archipelago-fuzzer
         ref: ${{ inputs.fuzzer-commit }}
-        path: archipelago
+        path: fuzzer
         sparse-checkout: |
           hooks
           fuzzer.py
@@ -72,6 +72,7 @@ runs:
     - name: Run fuzzer
       shell: bash
       run: |
+        mv fuzzer/* archipelago
         cd archipelago && uv run python fuzz.py -j 4 -g ${APWORLD_NAME} -r ${RUNS} -n ${YAMLS_PER_RUN} ${META:+-m $META} ${DUMP_IGNORED} ${HOOK}
       env:
         APWORLD_NAME: ${{ steps.copy.outputs.apworld-name }}
