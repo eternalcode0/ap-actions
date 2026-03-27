@@ -36,6 +36,10 @@ inputs:
   dump-ignored:
     description: Dumps the ignored OptionErrors if desired
     default: false
+  hook:
+    description: The fuzzer hook to run such as `determinism:Hook`. Hooks from Archipelago-fuzzer are provided under /hooks.
+    type: string
+    default: ""
 runs:
   using: composite
   steps:
@@ -53,23 +57,29 @@ runs:
         apworld-path: ${{ inputs.apworld-path }}
         apworld-name: ${{ inputs.apworld-name }}
 
-    - name: Get fuzzer
-      shell: bash
-      run: |
-        curl -SsL -o archipelago/fuzz.py https://raw.githubusercontent.com/Eijebong/Archipelago-fuzzer/${FUZZER_COMMIT}/fuzz.py
-      env:
-        FUZZER_COMMIT: ${{ inputs.fuzzer-commit }}
+    - name: Clone fuzzer
+      uses: actions/checkout@master
+      id: clone-fuzzer
+      with:
+        repository: Eijebong/Archipelago-fuzzer
+        ref: ${{ inputs.fuzzer-commit }}
+        path: archipelago
+        sparse-checkout: |
+          hooks
+          fuzzer.py
+        sparse-checkout-cone-mode: false
 
     - name: Run fuzzer
       shell: bash
       run: |
-        cd archipelago && uv run python fuzz.py -j 4 -g ${APWORLD_NAME} -r ${RUNS} -n ${YAMLS_PER_RUN} ${META:+-m $META} ${DUMP_IGNORED}
+        cd archipelago && uv run python fuzz.py -j 4 -g ${APWORLD_NAME} -r ${RUNS} -n ${YAMLS_PER_RUN} ${META:+-m $META} ${DUMP_IGNORED} ${HOOK}
       env:
         APWORLD_NAME: ${{ steps.copy.outputs.apworld-name }}
         RUNS: ${{ inputs.runs }}
         YAMLS_PER_RUN: ${{ inputs.yamls-per-run }}
         META: ${{ inputs.meta }}
         DUMP_IGNORED: ${{ inputs.dump-ignored == 'true' && '--dump-ignored' || '' }}
+        HOOK: ${{ inputs.hook && format('--hook {0}', inputs.hook) || '' }}
 
     - name: Upload fuzzer failures
       if: failure()
